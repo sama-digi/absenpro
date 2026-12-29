@@ -1,0 +1,3076 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="description" content="Sistem Absensi Wajah Modern berbasis Web PWA & Firebase Firestore" />
+  <title>FaceAttend Pro — Sistem Absensi Wajah Modern</title>
+
+  <!-- PWA Manifest sebagai Data URI (1-File PWA) -->
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22FaceAttend%20Pro%22%2C%22short_name%22%3A%22FaceAttend%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23ffffff%22%2C%22theme_color%22%3A%22%232563eb%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Butf8%2C%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%20192%20192'%3E%3Crect%20width%3D'192'%20height%3D'192'%20rx%3D'42'%20fill%3D'%232563eb'%2F%3E%3Cpath%20d%3D'M56%2076V60a12%2012%200%200%201%2012-12h16M136%2076V60a12%2012%200%200%200-12-12h-16M56%20116v16a12%2012%200%200%200%2012%2012h16M136%20116v16a12%2012%200%200%201-12%2012h-16'%20stroke%3D'white'%20stroke-width%3D'10'%20stroke-linecap%3D'round'%20fill%3D'none'%2F%3E%3Ccircle%20cx%3D'96'%20cy%3D'96'%20r%3D'22'%20fill%3D'white'%2F%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Face-API.js (Client-side Face Detection & Recognition) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & RESET (FULL-PAGE OVERLAY UNTUK BLOGGER / WEB STANDALONE)
+       ========================================================================== */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-white: #ffffff;
+      --bg-glass: rgba(255, 255, 255, 0.78);
+      --bg-glass-strong: rgba(255, 255, 255, 0.92);
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --accent-cyan: #06b6d4;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-light: #94a3b8;
+      --border-color: #e2e8f0;
+      --success: #10b981;
+      --success-bg: #ecfdf5;
+      --warning: #f59e0b;
+      --warning-bg: #fffbeb;
+      --danger: #ef4444;
+      --danger-bg: #fef2f2;
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.07);
+      --shadow-lg: 0 24px 60px rgba(37, 99, 235, 0.12);
+      --sidebar-w: 268px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text-main);
+      background: var(--bg-white);
+      overflow: hidden;
+    }
+
+    /* Full-Page Wrapper menutupi seluruh elemen bawaan Blogger */
+    #app-root {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: var(--bg-page);
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       2. PREVIEW MODE BANNER (HANYA MUNCUL JIKA IS_PREVIEW === true)
+       ========================================================================== */
+    .preview-banner {
+      background: linear-gradient(90deg, #1e3a8a, #2563eb, #0284c7);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      text-align: center;
+      z-index: 1000;
+      position: relative;
+    }
+
+    .preview-pill {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    /* ==========================================================================
+       3. PRE-LOGIN SPLIT HERO & INTERACTIVE EFFECTS
+       ========================================================================== */
+    .prelogin-wrapper {
+      position: relative;
+      min-height: 100%;
+      flex: 1;
+      background: radial-gradient(circle at 12% 15%, rgba(37, 99, 235, 0.08) 0%, transparent 45%),
+                  radial-gradient(circle at 88% 85%, rgba(6, 182, 212, 0.08) 0%, transparent 45%),
+                  #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Cursor Spotlight */
+    .hero-spotlight {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: radial-gradient(520px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(37, 99, 235, 0.09), transparent 65%);
+      transition: opacity 0.3s ease;
+    }
+
+    .prelogin-nav {
+      position: relative;
+      z-index: 5;
+      max-width: 1220px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--text-main);
+      letter-spacing: -0.4px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+    }
+
+    /* Split Hero Layout */
+    .hero-split {
+      position: relative;
+      z-index: 5;
+      max-width: 1220px;
+      width: 100%;
+      margin: auto;
+      padding: 24px 24px 56px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 56px;
+      align-items: center;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    .hero-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+    }
+
+    .hero-title {
+      font-size: clamp(32px, 4.4vw, 52px);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -1.2px;
+      color: var(--text-main);
+      margin-bottom: 18px;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-desc {
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--text-muted);
+      max-width: 520px;
+      margin-bottom: 30px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .hero-trust {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .hero-trust-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Visual Right Side: Double-Layer Blue Accent Outline + 3D Mouse Tilt + Moving Border Light */
+    .hero-visual-stage {
+      position: relative;
+      perspective: 1200px;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .hero-tilt-container {
+      position: relative;
+      width: 100%;
+      max-width: 490px;
+      transform-style: preserve-3d;
+      transform: rotateY(-8deg) rotateX(4deg);
+      transition: transform 0.18s ease-out;
+      will-change: transform;
+    }
+
+    /* Double-Layer Blue Accent Outline (Outer Layer) */
+    .accent-outline-outer {
+      position: absolute;
+      inset: -14px;
+      border-radius: 34px;
+      border: 1.5px solid rgba(37, 99, 235, 0.22);
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.05), rgba(6, 182, 212, 0.03));
+      transform: translateZ(-28px);
+      pointer-events: none;
+    }
+
+    /* Double-Layer Blue Accent Outline (Inner Layer) */
+    .accent-outline-inner {
+      position: absolute;
+      inset: -6px;
+      border-radius: 28px;
+      border: 1.5px solid rgba(37, 99, 235, 0.42);
+      transform: translateZ(-12px);
+      pointer-events: none;
+    }
+
+    /* Continuous Moving Border Light & Dynamic Border Light Moving */
+    .moving-border-shell {
+      position: relative;
+      border-radius: 24px;
+      padding: 2.5px;
+      overflow: hidden;
+      background: #e2e8f0;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .moving-border-shell::before {
+      content: "";
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        transparent 220deg,
+        #60a5fa 265deg,
+        #2563eb 305deg,
+        #06b6d4 340deg,
+        transparent 360deg
+      );
+      animation: rotateBorderLight 4.5s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes rotateBorderLight {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Large Tilted Rounded Dashboard Card */
+    .hero-dashboard-card {
+      position: relative;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(18px);
+      border-radius: 22px;
+      padding: 22px;
+      overflow: hidden;
+    }
+
+    .mock-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 16px;
+    }
+
+    .mock-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mock-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #cbd5e1;
+    }
+
+    .mock-dots span:nth-child(1) { background: #ef4444; }
+    .mock-dots span:nth-child(2) { background: #f59e0b; }
+    .mock-dots span:nth-child(3) { background: #10b981; }
+
+    .mock-face-box {
+      position: relative;
+      background: linear-gradient(145deg, #0f172a, #1e293b);
+      border-radius: 16px;
+      padding: 22px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .mock-scan-avatar {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      border-radius: 16px;
+      background: rgba(37, 99, 235, 0.18);
+      border: 2px solid #38bdf8;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .mock-scan-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #38bdf8;
+      box-shadow: 0 0 12px #38bdf8;
+      animation: scanSweep 2.4s ease-in-out infinite;
+    }
+
+    @keyframes scanSweep {
+      0%, 100% { top: 10%; opacity: 0.5; }
+      50% { top: 86%; opacity: 1; }
+    }
+
+    .mock-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .mock-metric-tile {
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: left;
+    }
+
+    .mock-metric-tile small {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .mock-metric-tile strong {
+      font-size: 18px;
+      color: var(--text-main);
+    }
+
+    /* Floating Info Cards (Parallax) */
+    .floating-info-card {
+      position: absolute;
+      z-index: 6;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      border-radius: 16px;
+      padding: 12px 16px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: transform 0.2s ease-out;
+      will-change: transform;
+    }
+
+    .float-top-right {
+      top: -12px;
+      right: -14px;
+      transform: translateZ(40px);
+    }
+
+    .float-bottom-left {
+      bottom: -16px;
+      left: -18px;
+      transform: translateZ(50px);
+    }
+
+    .float-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    /* Reduced Motion Accessibility */
+    @media (prefers-reduced-motion: reduce) {
+      .moving-border-shell::before,
+      .mock-scan-line {
+        animation: none !important;
+      }
+      .hero-tilt-container,
+      .floating-info-card {
+        transform: none !important;
+        transition: none !important;
+      }
+      .hero-spotlight {
+        display: none;
+      }
+    }
+
+    /* ==========================================================================
+       4. BUTTONS, INPUTS, CARDS, GLASSMORPHISM
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 24px rgba(37, 99, 235, 0.32);
+    }
+
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--text-main);
+      border: 1.5px solid var(--border-color);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 12.5px;
+      border-radius: 9px;
+    }
+
+    .card {
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-color);
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .badge-success { background: var(--success-bg); color: #047857; }
+    .badge-warning { background: var(--warning-bg); color: #b45309; }
+    .badge-danger { background: var(--danger-bg); color: #b91c1c; }
+    .badge-primary { background: var(--primary-soft); color: var(--primary); }
+    .badge-muted { background: #f1f5f9; color: #475569; }
+
+    /* ==========================================================================
+       5. DASHBOARD SHELL (FIXED SIDEBAR DESKTOP / FLOATING BOTTOM NAV MOBILE)
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      min-height: 100%;
+      flex: 1;
+      background: var(--bg-page);
+    }
+
+    /* Fixed Sidebar (Desktop/Laptop) */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      padding: 24px 16px;
+      z-index: 40;
+    }
+
+    .has-preview-banner .sidebar {
+      top: 38px;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 10px 22px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 18px;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+
+    .nav-item:hover {
+      background: #f1f5f9;
+      color: var(--text-main);
+    }
+
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border-color);
+      padding-top: 16px;
+      margin-top: 12px;
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 12px;
+      background: #f8fafc;
+      margin-bottom: 10px;
+    }
+
+    .user-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      color: #fff;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    /* Main Content Area */
+    .main-content {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 28px 32px 48px;
+      width: calc(100% - var(--sidebar-w));
+      min-height: 100%;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .page-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text-main);
+    }
+
+    .page-subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--text-main);
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 640px;
+    }
+
+    th, td {
+      padding: 13px 16px;
+      text-align: left;
+      font-size: 13.5px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    th {
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text-muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state svg {
+      opacity: 0.4;
+      margin-bottom: 10px;
+    }
+
+    /* Camera / Face Scanner Container */
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      aspect-ratio: 4 / 3;
+      background: #0f172a;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid var(--border-color);
+      box-shadow: var(--shadow-md);
+    }
+
+    .camera-stage video,
+    .camera-stage canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .camera-stage video {
+      transform: scaleX(-1);
+    }
+
+    .camera-stage canvas {
+      transform: scaleX(-1);
+      pointer-events: none;
+    }
+
+    .camera-overlay-status {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 5;
+    }
+
+    /* Floating Bottom Navigation Bar (Mobile Only) */
+    .bottom-nav {
+      display: none;
+    }
+
+    .mobile-topbar {
+      display: none;
+    }
+
+    /* ==========================================================================
+       6. MODALS & TOAST NOTIFICATIONS
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.18s ease;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 22px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 26px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
+      position: relative;
+    }
+
+    .modal-card.modal-lg {
+      max-width: 600px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .modal-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: #f8fafc;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+    }
+
+    .role-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 5px;
+      border-radius: 13px;
+      margin-bottom: 20px;
+    }
+
+    .role-tab {
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .role-tab.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 100005;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 360px;
+      width: calc(100% - 40px);
+    }
+
+    .toast {
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      padding: 13px 16px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+      animation: slideIn 0.22s ease;
+    }
+
+    .toast.success { border-left: 4px solid var(--success); }
+    .toast.error { border-left: 4px solid var(--danger); }
+    .toast.info { border-left: 4px solid #38bdf8; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ==========================================================================
+       7. RESPONSIVE MEDIA QUERIES (HP / MOBILE -> FLOATING BOTTOM NAV)
+       ========================================================================== */
+    @media (max-width: 960px) {
+      .hero-split {
+        grid-template-columns: 1fr;
+        gap: 40px;
+        padding-top: 12px;
+      }
+      .hero-visual-stage {
+        padding: 16px 8px;
+      }
+      .hero-tilt-container {
+        transform: none;
+      }
+      .float-top-right {
+        right: 0;
+        top: -14px;
+      }
+      .float-bottom-left {
+        left: 0;
+        bottom: -14px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        display: none !important;
+      }
+
+      .mobile-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 18px;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(16px);
+        border-bottom: 1px solid var(--border-color);
+        position: sticky;
+        top: 0;
+        z-index: 35;
+      }
+
+      .main-content {
+        margin-left: 0;
+        width: 100%;
+        padding: 18px 16px 104px;
+      }
+
+      .page-title {
+        font-size: 20px;
+      }
+
+      /* Floating Bottom Navigation Bar */
+      .bottom-nav {
+        display: flex;
+        position: fixed;
+        bottom: 14px;
+        left: 14px;
+        right: 14px;
+        z-index: 50;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        border-radius: 20px;
+        padding: 6px;
+        box-shadow: 0 12px 36px rgba(15, 23, 42, 0.14);
+        justify-content: space-around;
+        align-items: center;
+      }
+
+      .bottom-nav-item {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 4px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 14px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .bottom-nav-item.active {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+
+      .floating-info-card {
+        padding: 9px 12px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-root">
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Banner Mode Preview (Dirender secara dinamis HANYA saat IS_PREVIEW === true) -->
+    <div id="preview-banner-slot"></div>
+
+    <!-- ========================================================================
+         HALAMAN 1: PRE-LOGIN (SPLIT HERO INTERAKTIF)
+         ======================================================================== -->
+    <section id="view-prelogin" class="prelogin-wrapper">
+      <div class="hero-spotlight" id="hero-spotlight"></div>
+
+      <header class="prelogin-nav">
+        <div class="brand-logo">
+          <div class="brand-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+              <circle cx="12" cy="11" r="3"></circle><path d="M8 17c1-2 7-2 8 0"></path>
+            </svg>
+          </div>
+          <span id="prelogin-org-name">FaceAttend Pro</span>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-outline btn-sm" id="nav-btn-member">Masuk Member</button>
+          <button class="btn btn-primary btn-sm" id="nav-btn-admin">Panel Admin</button>
+        </div>
+      </header>
+
+      <main class="hero-split">
+        <!-- Sisi Kiri: Copy & CTA -->
+        <div>
+          <div class="hero-badge">
+            <span class="hero-dot"></span>
+            Sistem Absensi Biometrik Wajah Real-Time
+          </div>
+          <h1 class="hero-title">
+            Absensi Wajah <span>Cepat, Akurat</span> &amp; Tanpa Ribet.
+          </h1>
+          <p class="hero-desc">
+            Admin dapat mendaftarkan wajah member langsung dari kamera atau foto dalam hitungan detik. Member cukup scan wajah untuk mencatat kehadiran masuk dan pulang secara otomatis dan tersinkronisasi ke cloud.
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="hero-cta-member" style="padding:14px 24px; font-size:15px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+              Absen Sekarang (Member)
+            </button>
+            <button class="btn btn-outline" id="hero-cta-admin" style="padding:14px 24px; font-size:15px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Login Admin
+            </button>
+          </div>
+          <div class="hero-trust">
+            <div class="hero-trust-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Deteksi Wajah AI di Browser
+            </div>
+            <div class="hero-trust-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Rekap &amp; Ekspor CSV Instan
+            </div>
+            <div class="hero-trust-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              PWA Responsif Desktop &amp; HP
+            </div>
+          </div>
+        </div>
+
+        <!-- Sisi Kanan: Tilted Dashboard Card + Double-Layer Blue Outline + Floating Cards -->
+        <div class="hero-visual-stage" id="hero-visual-stage">
+          <div class="hero-tilt-container" id="hero-tilt-card">
+            <!-- Double-Layer Blue Accent Outline -->
+            <div class="accent-outline-outer"></div>
+            <div class="accent-outline-inner"></div>
+
+            <!-- Floating Info Card 1 -->
+            <div class="floating-info-card float-top-right" data-parallax="18">
+              <div class="float-icon" style="background:#ecfdf5; color:#059669;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </div>
+              <div>
+                <div style="font-size:11px; color:var(--text-muted); font-weight:600;">Verifikasi Biometrik</div>
+                <div style="font-size:14px; font-weight:800; color:var(--text-main);">128-D Face Vector</div>
+              </div>
+            </div>
+
+            <!-- Continuous Moving Border Light -->
+            <div class="moving-border-shell">
+              <div class="hero-dashboard-card">
+                <div class="mock-topbar">
+                  <div class="mock-dots"><span></span><span></span><span></span></div>
+                  <span class="badge badge-primary">Live Face Recognition</span>
+                </div>
+
+                <div class="mock-face-box">
+                  <div class="mock-scan-avatar">
+                    <div class="mock-scan-line"></div>
+                    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#e0f2fe" stroke-width="1.8">
+                      <circle cx="12" cy="9" r="4"></circle>
+                      <path d="M5.5 20c1.3-3.5 11.7-3.5 13 0"></path>
+                    </svg>
+                  </div>
+                  <div style="flex:1;">
+                    <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:#38bdf8; font-weight:700;">Wajah Teridentifikasi</div>
+                    <div style="font-size:17px; font-weight:800; margin:3px 0;">Absensi Masuk Tercatat</div>
+                    <div style="font-size:12px; color:#cbd5e1;">Cocok otomatis dengan data biometrik terdaftar oleh Admin</div>
+                  </div>
+                </div>
+
+                <div class="mock-metrics">
+                  <div class="mock-metric-tile">
+                    <small>Kecepatan</small>
+                    <strong>&lt; 1 dtk</strong>
+                  </div>
+                  <div class="mock-metric-tile">
+                    <small>Sinkronisasi</small>
+                    <strong style="color:var(--primary);">Cloud</strong>
+                  </div>
+                  <div class="mock-metric-tile">
+                    <small>Anti-Titip</small>
+                    <strong style="color:var(--success);">100%</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Floating Info Card 2 -->
+            <div class="floating-info-card float-bottom-left" data-parallax="-22">
+              <div class="float-icon" style="background:#eff6ff; color:#2563eb;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div>
+                <div style="font-size:11px; color:var(--text-muted); font-weight:600;">Akses Hybrid Aman</div>
+                <div style="font-size:13.5px; font-weight:800; color:var(--text-main);">Admin Auth + Member ID</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ========================================================================
+         HALAMAN 2: WORKSPACE DASHBOARD (ADMIN & MEMBER)
+         ======================================================================== -->
+    <div id="view-dashboard" class="app-shell hidden">
+      <!-- Fixed Sidebar (Desktop) -->
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-icon" style="width:36px; height:36px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3"/></svg>
+          </div>
+          <div>
+            <div style="font-weight:800; font-size:15.5px; line-height:1.1;" id="sidebar-org-name">FaceAttend Pro</div>
+            <div style="font-size:11.5px; color:var(--text-muted); font-weight:600;" id="sidebar-role-label">Panel Admin</div>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+        <div class="sidebar-footer">
+          <div class="user-chip">
+            <div class="user-avatar" id="sidebar-avatar">A</div>
+            <div style="overflow:hidden;">
+              <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="sidebar-user-name">Administrator</div>
+              <div style="font-size:11.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="sidebar-user-sub">admin@domain.com</div>
+            </div>
+          </div>
+          <button class="btn btn-danger btn-sm" id="btn-logout-desktop" style="width:100%;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Keluar
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Column -->
+      <div style="flex:1; display:flex; flex-direction:column; min-width:0;">
+        <!-- Mobile Topbar -->
+        <header class="mobile-topbar">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div class="brand-icon" style="width:32px; height:32px; border-radius:9px;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3"/></svg>
+            </div>
+            <div>
+              <div style="font-weight:800; font-size:14.5px; line-height:1.1;" id="mobile-org-name">FaceAttend Pro</div>
+              <div style="font-size:11px; color:var(--text-muted); font-weight:600;" id="mobile-user-name">User</div>
+            </div>
+          </div>
+          <button class="btn btn-danger btn-sm" id="btn-logout-mobile">Keluar</button>
+        </header>
+
+        <!-- Dynamic Tab Content -->
+        <main class="main-content" id="main-content"></main>
+      </div>
+
+      <!-- Floating Bottom Navigation Bar (Mobile) -->
+      <nav class="bottom-nav" id="bottom-nav"></nav>
+    </div>
+
+    <!-- ========================================================================
+         MODAL LOGIN HYBRID (ADMIN VIA FIREBASE AUTH / MEMBER VIA FIRESTORE)
+         ======================================================================== -->
+    <div id="modal-login" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 style="font-size:20px; font-weight:800;">Masuk ke Aplikasi</h2>
+            <p style="font-size:13px; color:var(--text-muted); margin-top:2px;">Pilih peran Anda untuk melanjutkan</p>
+          </div>
+          <button class="modal-close" id="close-login-modal" aria-label="Tutup">✕</button>
+        </div>
+
+        <div class="role-tabs">
+          <button class="role-tab active" id="tab-login-member" data-role="member">Member / Peserta</button>
+          <button class="role-tab" id="tab-login-admin" data-role="admin">Admin</button>
+        </div>
+
+        <!-- Info Akun Demo (HANYA dirender jika IS_PREVIEW === true) -->
+        <div id="preview-login-hint-slot"></div>
+
+        <!-- Form Login Member -->
+        <form id="form-login-member">
+          <div class="form-group">
+            <label class="form-label">ID Member / Username</label>
+            <input type="text" class="form-control" id="login-member-id" placeholder="Contoh: MBR001" required autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" class="form-control" id="login-member-pass" placeholder="Masukkan password Anda" required autocomplete="current-password" />
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-submit-member" style="width:100%; padding:13px;">
+            Masuk sebagai Member
+          </button>
+        </form>
+
+        <!-- Form Login Admin -->
+        <form id="form-login-admin" class="hidden">
+          <div class="form-group">
+            <label class="form-label">Email Admin</label>
+            <input type="email" class="form-control" id="login-admin-email" placeholder="admin@instansi.com" required autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password Admin</label>
+            <input type="password" class="form-control" id="login-admin-pass" placeholder="Masukkan password Firebase Auth" required autocomplete="current-password" />
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-submit-admin" style="width:100%; padding:13px;">
+            Masuk Panel Admin
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========================================================================
+         MODAL DINAMIS (TAMBAH/EDIT MEMBER, DAFTAR WAJAH, KONFIRMASI HAPUS)
+         ======================================================================== -->
+    <div id="modal-dynamic" class="modal-backdrop hidden">
+      <div class="modal-card modal-lg" id="modal-dynamic-content"></div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       JAVASCRIPT UTAMA (ES MODULE + STRICT DUAL-MODE + FIREBASE + FACE-API)
+       ========================================================================== -->
+  <script type="module">
+    // KONFIGURASI APLIKASI
+    const IS_PREVIEW = false; // Saat melakukan Deploy / Publish, ubah nilainya menjadi false agar aplikasi menggunakan database Firebase secara langsung tanpa data dummy
+
+    // Tempelkan konfigurasi Firebase Kalian di sini
+    const firebaseConfig = {
+      apiKey: "AIzaSyA-9Pi6V6UTg_DCQ4Ju6UxY9jf16WPJcGk",
+  authDomain: "absensi-wajah-digi.firebaseapp.com",
+  projectId: "absensi-wajah-digi",
+  storageBucket: "absensi-wajah-digi.firebasestorage.app",
+  messagingSenderId: "228589401750",
+  appId: "1:228589401750:web:e854c894e41399d722b4b7"
+    };
+
+    // =========================================================================
+    // 1. PWA DYNAMIC SERVICE WORKER (1-FILE PWA)
+    // =========================================================================
+    function registerInlineServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      try {
+        const swCode = `
+          const CACHE_NAME = 'faceattend-pro-v1';
+          self.addEventListener('install', (e) => self.skipWaiting());
+          self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+          });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      } catch (err) {
+        // Abaikan jika browser membatasi blob SW di lingkungan iframe sandbox
+      }
+    }
+    registerInlineServiceWorker();
+
+    // =========================================================================
+    // 2. INISIALISASI FIREBASE (HANYA SAAT IS_PREVIEW === false)
+    // =========================================================================
+    let fbAuth = null;
+    let fbDb = null;
+    let fbModules = {};
+
+    async function initFirebaseIfProduction() {
+      if (IS_PREVIEW) return;
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+      ]);
+      const app = appMod.initializeApp(firebaseConfig);
+      fbAuth = authMod.getAuth(app);
+      fbDb = fsMod.getFirestore(app);
+      fbModules = { ...authMod, ...fsMod };
+    }
+
+    // =========================================================================
+    // 3. STATE APLIKASI & DATA IN-MEMORY (HANYA DIISI SAAT IS_PREVIEW === true)
+    // =========================================================================
+    const FACE_MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+
+    const state = {
+      user: null, // { role: 'admin' | 'member', uid/id, name, email/memberId, division, faceDescriptor, hasFaceRegistered }
+      activeTab: '',
+      members: [],
+      attendance: [],
+      settings: {
+        orgName: 'FaceAttend Pro',
+        checkInStart: '07:00',
+        lateLimitTime: '08:15',
+        checkOutStart: '16:00',
+        faceThreshold: 0.5
+      },
+      faceModelsLoaded: false,
+      activeStream: null,
+      scanInterval: null,
+      clockInterval: null,
+      unsubscribers: []
+    };
+
+    // Helper tanggal lokal YYYY-MM-DD
+    function getTodayDateStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      return now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replace(/\./g, ':');
+    }
+
+    // Isi data dummy MINIMAL (maksimal 2 per koleksi) HANYA saat IS_PREVIEW === true
+    if (IS_PREVIEW) {
+      const dummyVector = Array.from({ length: 128 }, (_, i) => Number((Math.sin(i + 1) * 0.12).toFixed(4)));
+      state.members = [
+        {
+          id: 'demo-mbr-1',
+          memberId: 'MBR001',
+          name: 'Budi Santoso',
+          password: '123',
+          division: 'Operasional',
+          faceDescriptor: dummyVector,
+          hasFaceRegistered: true,
+          isActive: true,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: 'demo-mbr-2',
+          memberId: 'MBR002',
+          name: 'Siti Rahma',
+          password: '123',
+          division: 'Administrasi',
+          faceDescriptor: null,
+          hasFaceRegistered: false,
+          isActive: true,
+          createdAt: new Date().toISOString()
+        }
+      ];
+      state.attendance = [
+        {
+          id: 'demo-att-1',
+          memberDocId: 'demo-mbr-1',
+          memberId: 'MBR001',
+          memberName: 'Budi Santoso',
+          division: 'Operasional',
+          date: getTodayDateStr(),
+          checkInTime: '07:52:10',
+          checkOutTime: '',
+          status: 'Hadir',
+          matchDistance: 0.34
+        }
+      ];
+    }
+
+    // =========================================================================
+    // 4. UTILITAS UI (TOAST, ESCAPE HTML, CLEANUP KAMERA)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ';
+      el.innerHTML = `<span style="font-weight:800;">${icon}</span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function stopAllCameraAndTimers() {
+      if (state.scanInterval) {
+        clearInterval(state.scanInterval);
+        state.scanInterval = null;
+      }
+      if (state.clockInterval) {
+        clearInterval(state.clockInterval);
+        state.clockInterval = null;
+      }
+      if (state.activeStream) {
+        state.activeStream.getTracks().forEach((t) => t.stop());
+        state.activeStream = null;
+      }
+    }
+
+    function clearFirestoreListeners() {
+      state.unsubscribers.forEach((unsub) => {
+        try { unsub(); } catch (_) {}
+      });
+      state.unsubscribers = [];
+    }
+
+    // =========================================================================
+    // 5. FACE-API.JS LOADER & HELPER
+    // =========================================================================
+    async function ensureFaceModelsLoaded(statusCallback) {
+      if (state.faceModelsLoaded) return true;
+      if (typeof window.faceapi === 'undefined') {
+        throw new Error('Library Face-API belum siap. Pastikan koneksi internet aktif.');
+      }
+      if (statusCallback) statusCallback('Memuat model AI pengenalan wajah...');
+      await Promise.all([
+        window.faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),
+        window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(FACE_MODEL_URL),
+        window.faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)
+      ]);
+      state.faceModelsLoaded = true;
+      return true;
+    }
+
+    async function extractFaceDescriptorFromElement(inputEl) {
+      const options = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+      const detection = await window.faceapi
+        .detectSingleFace(inputEl, options)
+        .withFaceLandmarks(true)
+        .withFaceDescriptor();
+      return detection;
+    }
+
+    // =========================================================================
+    // 6. DATA LAYER (STRICT DUAL-MODE: IN-MEMORY VS FIRESTORE MURNI)
+    // =========================================================================
+    async function loadSettings() {
+      if (IS_PREVIEW) {
+        applyOrgNameToUI();
+        return;
+      }
+      try {
+        const ref = fbModules.doc(fbDb, 'settings', 'general');
+        const snap = await fbModules.getDoc(ref);
+        if (snap.exists()) {
+          state.settings = { ...state.settings, ...snap.data() };
+        }
+        applyOrgNameToUI();
+      } catch (err) {
+        console.error('Gagal memuat settings:', err);
+      }
+    }
+
+    function applyOrgNameToUI() {
+      const name = state.settings.orgName || 'FaceAttend Pro';
+      ['prelogin-org-name', 'sidebar-org-name', 'mobile-org-name'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = name;
+      });
+    }
+
+    function subscribeAdminData() {
+      if (IS_PREVIEW) {
+        renderCurrentTab();
+        return;
+      }
+      clearFirestoreListeners();
+
+      // Realtime Members
+      const qMembers = fbModules.query(fbModules.collection(fbDb, 'members'), fbModules.orderBy('createdAt', 'desc'));
+      const unsubM = fbModules.onSnapshot(qMembers, (snap) => {
+        state.members = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (state.user?.role === 'admin') renderCurrentTab();
+      }, (err) => {
+        showToast('Gagal menyinkronkan data member: ' + err.message, 'error');
+      });
+
+      // Realtime Attendance
+      const qAtt = fbModules.query(fbModules.collection(fbDb, 'attendance'), fbModules.orderBy('date', 'desc'));
+      const unsubA = fbModules.onSnapshot(qAtt, (snap) => {
+        state.attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (state.user?.role === 'admin') renderCurrentTab();
+      }, (err) => {
+        showToast('Gagal menyinkronkan log absensi: ' + err.message, 'error');
+      });
+
+      state.unsubscribers.push(unsubM, unsubA);
+    }
+
+    function subscribeMemberData() {
+      if (IS_PREVIEW) {
+        renderCurrentTab();
+        return;
+      }
+      clearFirestoreListeners();
+
+      // Realtime dokumen member sendiri (jika admin baru mendaftarkan wajahnya)
+      const memberRef = fbModules.doc(fbDb, 'members', state.user.id);
+      const unsubSelf = fbModules.onSnapshot(memberRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          state.user = { ...state.user, ...data, id: snap.id, role: 'member' };
+          if (state.activeTab === 'member-profile') renderCurrentTab();
+        }
+      });
+
+      // Realtime absensi milik member ini
+      const qMyAtt = fbModules.query(
+        fbModules.collection(fbDb, 'attendance'),
+        fbModules.where('memberDocId', '==', state.user.id)
+      );
+      const unsubAtt = fbModules.onSnapshot(qMyAtt, (snap) => {
+        state.attendance = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        if (state.user?.role === 'member' && state.activeTab !== 'member-scan') {
+          renderCurrentTab();
+        }
+      });
+
+      state.unsubscribers.push(unsubSelf, unsubAtt);
+    }
+
+    async function saveMemberRecord(payload, editId = null) {
+      if (IS_PREVIEW) {
+        if (editId) {
+          const idx = state.members.findIndex((m) => m.id === editId);
+          if (idx !== -1) state.members[idx] = { ...state.members[idx], ...payload };
+        } else {
+          if (state.members.some((m) => m.memberId.toLowerCase() === payload.memberId.toLowerCase())) {
+            throw new Error('ID Member sudah digunakan.');
+          }
+          state.members.unshift({
+            id: 'demo-mbr-' + Date.now(),
+            ...payload,
+            faceDescriptor: null,
+            hasFaceRegistered: false,
+            createdAt: new Date().toISOString()
+          });
+        }
+        renderCurrentTab();
+        return;
+      }
+
+      if (editId) {
+        await fbModules.updateDoc(fbModules.doc(fbDb, 'members', editId), payload);
+      } else {
+        // Cek duplikasi memberId di Firestore
+        const qCheck = fbModules.query(
+          fbModules.collection(fbDb, 'members'),
+          fbModules.where('memberId', '==', payload.memberId)
+        );
+        const dup = await fbModules.getDocs(qCheck);
+        if (!dup.empty) throw new Error('ID Member sudah terdaftar di database.');
+
+        await fbModules.addDoc(fbModules.collection(fbDb, 'members'), {
+          ...payload,
+          faceDescriptor: null,
+          hasFaceRegistered: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    async function deleteMemberRecord(memberDocId) {
+      if (IS_PREVIEW) {
+        state.members = state.members.filter((m) => m.id !== memberDocId);
+        renderCurrentTab();
+        return;
+      }
+      await fbModules.deleteDoc(fbModules.doc(fbDb, 'members', memberDocId));
+    }
+
+    async function saveMemberFaceDescriptor(memberDocId, descriptorArray) {
+      const updateData = {
+        faceDescriptor: descriptorArray,
+        hasFaceRegistered: true,
+        faceUpdatedAt: new Date().toISOString()
+      };
+      if (IS_PREVIEW) {
+        const idx = state.members.findIndex((m) => m.id === memberDocId);
+        if (idx !== -1) {
+          state.members[idx] = { ...state.members[idx], ...updateData };
+        }
+        renderCurrentTab();
+        return;
+      }
+      await fbModules.updateDoc(fbModules.doc(fbDb, 'members', memberDocId), updateData);
+    }
+
+    async function recordAttendanceAction(member, matchDistance) {
+      const today = getTodayDateStr();
+      const timeNow = getCurrentTimeStr();
+      const existing = state.attendance.find((a) => a.memberDocId === member.id && a.date === today);
+
+      if (!existing) {
+        // Absen Masuk
+        const hhmm = timeNow.slice(0, 5);
+        const status = hhmm > (state.settings.lateLimitTime || '08:15') ? 'Terlambat' : 'Hadir';
+        const newLog = {
+          memberDocId: member.id,
+          memberId: member.memberId,
+          memberName: member.name,
+          division: member.division || '-',
+          date: today,
+          checkInTime: timeNow,
+          checkOutTime: '',
+          status,
+          matchDistance: Number(matchDistance.toFixed(3))
+        };
+
+        if (IS_PREVIEW) {
+          state.attendance.unshift({ id: 'demo-att-' + Date.now(), ...newLog });
+        } else {
+          await fbModules.addDoc(fbModules.collection(fbDb, 'attendance'), newLog);
+        }
+        return { type: 'in', status, time: timeNow };
+      } else if (!existing.checkOutTime) {
+        // Absen Pulang
+        if (IS_PREVIEW) {
+          existing.checkOutTime = timeNow;
+        } else {
+          await fbModules.updateDoc(fbModules.doc(fbDb, 'attendance', existing.id), {
+            checkOutTime: timeNow
+          });
+        }
+        return { type: 'out', status: existing.status, time: timeNow };
+      } else {
+        return { type: 'done', status: existing.status, time: existing.checkOutTime };
+      }
+    }
+
+    async function saveSettingsRecord(newSettings) {
+      state.settings = { ...state.settings, ...newSettings };
+      applyOrgNameToUI();
+      if (IS_PREVIEW) return;
+      await fbModules.setDoc(fbModules.doc(fbDb, 'settings', 'general'), state.settings, { merge: true });
+    }
+
+    // =========================================================================
+    // 7. AUTENTIKASI HYBRID (ADMIN: FIREBASE AUTH | MEMBER: FIRESTORE)
+    // =========================================================================
+    async function loginAsAdmin(email, password) {
+      if (IS_PREVIEW) {
+        if (email.trim().toLowerCase() === 'admin@demo.com' && password === 'admin123') {
+          state.user = { role: 'admin', uid: 'demo-admin', name: 'Admin Demo', email: 'admin@demo.com' };
+          enterDashboard('admin-dashboard');
+          subscribeAdminData();
+          return;
+        }
+        throw new Error('Gunakan akun demo: admin@demo.com / admin123');
+      }
+
+      // Produksi murni via Firebase Authentication
+      const cred = await fbModules.signInWithEmailAndPassword(fbAuth, email.trim(), password);
+      state.user = {
+        role: 'admin',
+        uid: cred.user.uid,
+        name: cred.user.displayName || 'Administrator',
+        email: cred.user.email
+      };
+      await loadSettings();
+      enterDashboard('admin-dashboard');
+      subscribeAdminData();
+    }
+
+    async function loginAsMember(memberId, password) {
+      const cleanId = memberId.trim();
+      if (IS_PREVIEW) {
+        const found = state.members.find(
+          (m) => m.memberId.toLowerCase() === cleanId.toLowerCase() && m.password === password
+        );
+        if (!found) throw new Error('ID Member atau Password salah.');
+        if (!found.isActive) throw new Error('Akun member sedang dinonaktifkan oleh Admin.');
+        state.user = { role: 'member', ...found };
+        enterDashboard('member-scan');
+        subscribeMemberData();
+        return;
+      }
+
+      // Produksi murni via Query Firestore (tanpa Firebase Auth)
+      const q = fbModules.query(
+        fbModules.collection(fbDb, 'members'),
+        fbModules.where('memberId', '==', cleanId)
+      );
+      const snap = await fbModules.getDocs(q);
+      if (snap.empty) {
+        throw new Error('ID Member tidak ditemukan. Hubungi Admin untuk pendaftaran.');
+      }
+      const docSnap = snap.docs[0];
+      const data = docSnap.data();
+      if (data.password !== password) {
+        throw new Error('Password Member tidak sesuai.');
+      }
+      if (data.isActive === false) {
+        throw new Error('Akun Anda sedang dinonaktifkan oleh Admin.');
+      }
+
+      state.user = { role: 'member', id: docSnap.id, ...data };
+      await loadSettings();
+      enterDashboard('member-scan');
+      subscribeMemberData();
+    }
+
+    async function logoutUser() {
+      stopAllCameraAndTimers();
+      clearFirestoreListeners();
+      if (!IS_PREVIEW && state.user?.role === 'admin' && fbAuth) {
+        try { await fbModules.signOut(fbAuth); } catch (_) {}
+      }
+      state.user = null;
+      document.getElementById('view-dashboard').classList.add('hidden');
+      document.getElementById('view-prelogin').classList.remove('hidden');
+      showToast('Anda telah keluar dari aplikasi.', 'info');
+    }
+
+    // =========================================================================
+    // 8. NAVIGASI & RENDER DASHBOARD (DESKTOP SIDEBAR + MOBILE BOTTOM NAV)
+    // =========================================================================
+    const ADMIN_MENUS = [
+      { id: 'admin-dashboard', label: 'Dashboard', icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>' },
+      { id: 'admin-members', label: 'Member & Wajah', icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
+      { id: 'admin-attendance', label: 'Rekap Absensi', icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>' },
+      { id: 'admin-settings', label: 'Pengaturan', icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
+    ];
+
+    const MEMBER_MENUS = [
+      { id: 'member-scan', label: 'Scan Wajah', icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3"/></svg>' },
+      { id: 'member-history', label: 'Riwayat', icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' },
+      { id: 'member-profile', label: 'Profil Saya', icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' }
+    ];
+
+    function enterDashboard(defaultTab) {
+      closeLoginModal();
+      document.getElementById('view-prelogin').classList.add('hidden');
+      document.getElementById('view-dashboard').classList.remove('hidden');
+
+      const isAdmin = state.user.role === 'admin';
+      document.getElementById('sidebar-role-label').textContent = isAdmin ? 'Panel Administrator' : 'Panel Member';
+      document.getElementById('sidebar-user-name').textContent = state.user.name;
+      document.getElementById('sidebar-user-sub').textContent = isAdmin ? state.user.email : `ID: ${state.user.memberId}`;
+      document.getElementById('sidebar-avatar').textContent = (state.user.name || 'U').charAt(0).toUpperCase();
+      document.getElementById('mobile-user-name').textContent = `${state.user.name} (${isAdmin ? 'Admin' : state.user.memberId})`;
+
+      state.activeTab = defaultTab;
+      renderNavigation();
+      renderCurrentTab();
+    }
+
+    function renderNavigation() {
+      const menus = state.user.role === 'admin' ? ADMIN_MENUS : MEMBER_MENUS;
+      const sidebarNav = document.getElementById('sidebar-nav');
+      const bottomNav = document.getElementById('bottom-nav');
+
+      sidebarNav.innerHTML = menus.map((m) => `
+        <button class="nav-item ${state.activeTab === m.id ? 'active' : ''}" data-tab="${m.id}">
+          ${m.icon}
+          <span>${m.label}</span>
+        </button>
+      `).join('');
+
+      bottomNav.innerHTML = menus.map((m) => `
+        <button class="bottom-nav-item ${state.activeTab === m.id ? 'active' : ''}" data-tab="${m.id}">
+          ${m.icon}
+          <span>${m.label}</span>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopAllCameraAndTimers();
+          state.activeTab = btn.dataset.tab;
+          renderNavigation();
+          renderCurrentTab();
+        });
+      });
+    }
+
+    function renderCurrentTab() {
+      if (!state.user) return;
+      const container = document.getElementById('main-content');
+      switch (state.activeTab) {
+        case 'admin-dashboard': renderAdminDashboard(container); break;
+        case 'admin-members': renderAdminMembers(container); break;
+        case 'admin-attendance': renderAdminAttendance(container); break;
+        case 'admin-settings': renderAdminSettings(container); break;
+        case 'member-scan': renderMemberScan(container); break;
+        case 'member-history': renderMemberHistory(container); break;
+        case 'member-profile': renderMemberProfile(container); break;
+      }
+    }
+
+    // =========================================================================
+    // 9. PANEL ADMIN: DASHBOARD
+    // =========================================================================
+    function renderAdminDashboard(container) {
+      const today = getTodayDateStr();
+      const totalMembers = state.members.length;
+      const faceReady = state.members.filter((m) => m.hasFaceRegistered).length;
+      const todayLogs = state.attendance.filter((a) => a.date === today);
+      const hadirCount = todayLogs.filter((a) => a.status === 'Hadir').length;
+      const lateCount = todayLogs.filter((a) => a.status === 'Terlambat').length;
+      const notYet = Math.max(0, totalMembers - todayLogs.length);
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Dashboard Kehadiran</h1>
+            <p class="page-subtitle">Ringkasan absensi wajah hari ini (${today})</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="dash-quick-add-member">+ Tambah Member</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#eff6ff; color:#2563eb;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <div>
+              <div class="stat-value">${totalMembers}</div>
+              <div class="stat-label">Total Member (${faceReady} Wajah Siap)</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#ecfdf5; color:#10b981;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+            <div>
+              <div class="stat-value">${hadirCount}</div>
+              <div class="stat-label">Hadir Tepat Waktu</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#fffbeb; color:#f59e0b;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <div>
+              <div class="stat-value">${lateCount}</div>
+              <div class="stat-label">Terlambat Hari Ini</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#fef2f2; color:#ef4444;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            </div>
+            <div>
+              <div class="stat-value">${notYet}</div>
+              <div class="stat-label">Belum Absen Hari Ini</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <h3 style="font-size:16px; font-weight:800;">Log Absensi Terbaru</h3>
+            <span class="badge badge-primary">${state.attendance.length} Total Catatan</span>
+          </div>
+          ${state.attendance.length === 0 ? `
+            <div class="empty-state">
+              <p style="font-weight:700; color:var(--text-main);">Belum ada data absensi</p>
+              <p style="font-size:13px; margin-top:4px;">Data akan muncul otomatis saat member melakukan scan wajah.</p>
+            </div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Member</th>
+                    <th>Jam Masuk</th>
+                    <th>Jam Pulang</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.attendance.slice(0, 8).map((a) => `
+                    <tr>
+                      <td><strong>${escapeHtml(a.date)}</strong></td>
+                      <td>
+                        <div style="font-weight:700;">${escapeHtml(a.memberName)}</div>
+                        <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(a.memberId)}</div>
+                      </td>
+                      <td>${escapeHtml(a.checkInTime || '-')}</td>
+                      <td>${escapeHtml(a.checkOutTime || '-')}</td>
+                      <td><span class="badge ${a.status === 'Hadir' ? 'badge-success' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+
+      document.getElementById('dash-quick-add-member')?.addEventListener('click', () => openMemberFormModal());
+    }
+
+    // =========================================================================
+    // 10. PANEL ADMIN: KELOLA MEMBER & DAFTAR WAJAH (FACE ENROLLMENT)
+    // =========================================================================
+    let memberSearchQuery = '';
+
+    function renderAdminMembers(container) {
+      const filtered = state.members.filter((m) => {
+        const q = memberSearchQuery.toLowerCase();
+        return (m.name || '').toLowerCase().includes(q) ||
+               (m.memberId || '').toLowerCase().includes(q) ||
+               (m.division || '').toLowerCase().includes(q);
+      });
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Kelola Member &amp; Daftar Wajah</h1>
+            <p class="page-subtitle">Tambahkan member dan daftarkan biometrik wajah untuk keperluan absensi</p>
+          </div>
+          <button class="btn btn-primary" id="btn-add-member">+ Tambah Member</button>
+        </div>
+
+        <div class="card">
+          <div style="margin-bottom:16px; max-width:360px;">
+            <input type="text" class="form-control" id="search-member-input" placeholder="Cari nama, ID member, atau divisi..." value="${escapeHtml(memberSearchQuery)}" />
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="empty-state">
+              <p style="font-weight:700; color:var(--text-main);">Belum ada data member</p>
+              <p style="font-size:13px; margin-top:4px;">Klik tombol "+ Tambah Member" untuk mulai mendaftarkan peserta.</p>
+            </div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID Member</th>
+                    <th>Nama &amp; Divisi</th>
+                    <th>Status Wajah</th>
+                    <th>Status Akun</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map((m) => `
+                    <tr>
+                      <td><strong>${escapeHtml(m.memberId)}</strong></td>
+                      <td>
+                        <div style="font-weight:700;">${escapeHtml(m.name)}</div>
+                        <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(m.division || '-')}</div>
+                      </td>
+                      <td>
+                        ${m.hasFaceRegistered
+                          ? '<span class="badge badge-success">✓ Wajah Terdaftar</span>'
+                          : '<span class="badge badge-danger">Belum Terdaftar</span>'}
+                      </td>
+                      <td>
+                        ${m.isActive !== false
+                          ? '<span class="badge badge-primary">Aktif</span>'
+                          : '<span class="badge badge-muted">Nonaktif</span>'}
+                      </td>
+                      <td>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                          <button class="btn btn-primary btn-sm" data-enroll="${m.id}">
+                            ${m.hasFaceRegistered ? 'Perbarui Wajah' : 'Daftar Wajah'}
+                          </button>
+                          <button class="btn btn-outline btn-sm" data-edit="${m.id}">Edit</button>
+                          <button class="btn btn-danger btn-sm" data-delete="${m.id}">Hapus</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+
+      document.getElementById('btn-add-member')?.addEventListener('click', () => openMemberFormModal());
+      const searchInput = document.getElementById('search-member-input');
+      searchInput?.addEventListener('input', (e) => {
+        memberSearchQuery = e.target.value;
+        renderAdminMembers(container);
+        const refocus = document.getElementById('search-member-input');
+        if (refocus) {
+          refocus.focus();
+          refocus.setSelectionRange(memberSearchQuery.length, memberSearchQuery.length);
+        }
+      });
+
+      container.querySelectorAll('[data-enroll]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const member = state.members.find((m) => m.id === btn.dataset.enroll);
+          if (member) openFaceEnrollModal(member);
+        });
+      });
+
+      container.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const member = state.members.find((m) => m.id === btn.dataset.edit);
+          if (member) openMemberFormModal(member);
+        });
+      });
+
+      container.querySelectorAll('[data-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const member = state.members.find((m) => m.id === btn.dataset.delete);
+          if (member) openDeleteConfirmModal(member);
+        });
+      });
+    }
+
+    function openMemberFormModal(editMember = null) {
+      const modal = document.getElementById('modal-dynamic');
+      const content = document.getElementById('modal-dynamic-content');
+      modal.classList.remove('hidden');
+
+      content.innerHTML = `
+        <div class="modal-header">
+          <h3 style="font-size:18px; font-weight:800;">${editMember ? 'Edit Data Member' : 'Tambah Member Baru'}</h3>
+          <button class="modal-close" id="close-dyn-modal">✕</button>
+        </div>
+        <form id="form-member-crud">
+          <div class="form-group">
+            <label class="form-label">ID Member / Username Login</label>
+            <input type="text" class="form-control" id="fm-memberId" value="${escapeHtml(editMember?.memberId || '')}" placeholder="Contoh: MBR003" required ${editMember ? 'readonly style="background:#f1f5f9;"' : ''} />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nama Lengkap</label>
+            <input type="text" class="form-control" id="fm-name" value="${escapeHtml(editMember?.name || '')}" placeholder="Nama lengkap member" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Divisi / Kelas / Departemen</label>
+            <input type="text" class="form-control" id="fm-division" value="${escapeHtml(editMember?.division || '')}" placeholder="Contoh: IT / Operasional" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password Login Member</label>
+            <input type="text" class="form-control" id="fm-password" value="${escapeHtml(editMember?.password || '')}" placeholder="Password untuk login member" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status Akun</label>
+            <select class="form-control" id="fm-active">
+              <option value="true" ${editMember?.isActive !== false ? 'selected' : ''}>Aktif</option>
+              <option value="false" ${editMember?.isActive === false ? 'selected' : ''}>Nonaktif</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:20px;">
+            <button type="button" class="btn btn-outline" id="cancel-dyn-modal">Batal</button>
+            <button type="submit" class="btn btn-primary" id="save-member-btn">Simpan Data</button>
+          </div>
+        </form>
+      `;
+
+      const close = () => modal.classList.add('hidden');
+      document.getElementById('close-dyn-modal').addEventListener('click', close);
+      document.getElementById('cancel-dyn-modal').addEventListener('click', close);
+
+      document.getElementById('form-member-crud').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('save-member-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Menyimpan...';
+        try {
+          await saveMemberRecord({
+            memberId: document.getElementById('fm-memberId').value.trim(),
+            name: document.getElementById('fm-name').value.trim(),
+            division: document.getElementById('fm-division').value.trim(),
+            password: document.getElementById('fm-password').value,
+            isActive: document.getElementById('fm-active').value === 'true'
+          }, editMember?.id || null);
+          showToast(editMember ? 'Data member berhasil diperbarui.' : 'Member baru berhasil ditambahkan.', 'success');
+          close();
+        } catch (err) {
+          showToast(err.message || 'Gagal menyimpan member.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Simpan Data';
+        }
+      });
+    }
+
+    function openDeleteConfirmModal(member) {
+      const modal = document.getElementById('modal-dynamic');
+      const content = document.getElementById('modal-dynamic-content');
+      modal.classList.remove('hidden');
+
+      content.innerHTML = `
+        <div class="modal-header">
+          <h3 style="font-size:18px; font-weight:800; color:var(--danger);">Hapus Member?</h3>
+          <button class="modal-close" id="close-dyn-modal">✕</button>
+        </div>
+        <p style="font-size:14px; color:var(--text-muted); line-height:1.6;">
+          Anda yakin ingin menghapus <strong>${escapeHtml(member.name)} (${escapeHtml(member.memberId)})</strong> beserta data biometrik wajahnya? Tindakan ini tidak dapat dibatalkan.
+        </p>
+        <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:24px;">
+          <button class="btn btn-outline" id="cancel-dyn-modal">Batal</button>
+          <button class="btn btn-danger" id="confirm-del-btn" style="background:var(--danger); color:#fff;">Ya, Hapus Permanen</button>
+        </div>
+      `;
+
+      const close = () => modal.classList.add('hidden');
+      document.getElementById('close-dyn-modal').addEventListener('click', close);
+      document.getElementById('cancel-dyn-modal').addEventListener('click', close);
+      document.getElementById('confirm-del-btn').addEventListener('click', async () => {
+        try {
+          await deleteMemberRecord(member.id);
+          showToast('Member berhasil dihapus.', 'success');
+          close();
+        } catch (err) {
+          showToast('Gagal menghapus: ' + err.message, 'error');
+        }
+      });
+    }
+
+    // MODAL REGISTRASI WAJAH MEMBER (KAMERA LANGSUNG + UNGGAH FOTO)
+    function openFaceEnrollModal(member) {
+      stopAllCameraAndTimers();
+      const modal = document.getElementById('modal-dynamic');
+      const content = document.getElementById('modal-dynamic-content');
+      modal.classList.remove('hidden');
+
+      content.innerHTML = `
+        <div class="modal-header">
+          <div>
+            <h3 style="font-size:18px; font-weight:800;">Pendaftaran Wajah Member</h3>
+            <p style="font-size:12.5px; color:var(--text-muted);">${escapeHtml(member.name)} (${escapeHtml(member.memberId)})</p>
+          </div>
+          <button class="modal-close" id="close-enroll-modal">✕</button>
+        </div>
+
+        <div class="camera-stage" style="margin-bottom:16px;">
+          <video id="enroll-video" autoplay muted playsinline></video>
+          <canvas id="enroll-canvas"></canvas>
+          <div class="camera-overlay-status">
+            <span id="enroll-status-text">Menyiapkan kamera &amp; model AI...</span>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-bottom:14px;">
+          <button class="btn btn-primary" id="btn-capture-face" disabled>
+            Rekam &amp; Simpan Wajah (Kamera)
+          </button>
+          <label class="btn btn-outline" style="cursor:pointer;">
+            Unggah Foto Wajah
+            <input type="file" id="input-upload-face" accept="image/*" style="display:none;" />
+          </label>
+          ${IS_PREVIEW ? `<button class="btn btn-success btn-sm" id="btn-preview-sim-enroll">Simulasi Daftar Wajah (Preview)</button>` : ''}
+        </div>
+
+        <p style="font-size:12px; color:var(--text-muted); text-align:center;">
+          Pastikan wajah menghadap lurus ke kamera dengan pencahayaan yang cukup dan hanya ada satu wajah dalam bingkai.
+        </p>
+      `;
+
+      const statusEl = document.getElementById('enroll-status-text');
+      const captureBtn = document.getElementById('btn-capture-face');
+      const videoEl = document.getElementById('enroll-video');
+      const canvasEl = document.getElementById('enroll-canvas');
+
+      const closeModal = () => {
+        stopAllCameraAndTimers();
+        modal.classList.add('hidden');
+      };
+      document.getElementById('close-enroll-modal').addEventListener('click', closeModal);
+
+      // Mulai Kamera & Model AI
+      (async () => {
+        try {
+          await ensureFaceModelsLoaded((msg) => { statusEl.textContent = msg; });
+          statusEl.textContent = 'Mengaktifkan kamera...';
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+          state.activeStream = stream;
+          videoEl.srcObject = stream;
+          await videoEl.play();
+          statusEl.textContent = 'Kamera siap. Posisikan wajah di tengah bingkai.';
+          captureBtn.disabled = false;
+
+          // Live bounding box preview
+          state.scanInterval = setInterval(async () => {
+            if (!videoEl.videoWidth) return;
+            canvasEl.width = videoEl.videoWidth;
+            canvasEl.height = videoEl.videoHeight;
+            const ctx = canvasEl.getContext('2d');
+            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+            try {
+              const det = await window.faceapi.detectSingleFace(
+                videoEl,
+                new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })
+              );
+              if (det) {
+                const { x, y, width, height } = det.box;
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x, y, width, height);
+                statusEl.textContent = 'Wajah terdeteksi! Klik "Rekam & Simpan Wajah".';
+              } else {
+                statusEl.textContent = 'Mencari wajah... Hadapkan wajah ke kamera.';
+              }
+            } catch (_) {}
+          }, 450);
+        } catch (err) {
+          statusEl.textContent = 'Kamera tidak tersedia. Anda dapat menggunakan tombol "Unggah Foto Wajah".';
+        }
+      })();
+
+      // Rekam dari Kamera
+      captureBtn.addEventListener('click', async () => {
+        captureBtn.disabled = true;
+        captureBtn.innerHTML = '<span class="spinner"></span> Mengekstrak wajah...';
+        try {
+          const detection = await extractFaceDescriptorFromElement(videoEl);
+          if (!detection) {
+            showToast('Wajah tidak terdeteksi jelas. Coba posisikan ulang wajah Anda.', 'error');
+            captureBtn.disabled = false;
+            captureBtn.textContent = 'Rekam & Simpan Wajah (Kamera)';
+            return;
+          }
+          const descriptorArray = Array.from(detection.descriptor);
+          await saveMemberFaceDescriptor(member.id, descriptorArray);
+          showToast(`Wajah ${member.name} berhasil didaftarkan!`, 'success');
+          closeModal();
+        } catch (err) {
+          showToast('Gagal menyimpan wajah: ' + err.message, 'error');
+          captureBtn.disabled = false;
+          captureBtn.textContent = 'Rekam & Simpan Wajah (Kamera)';
+        }
+      });
+
+      // Ekstrak dari Upload Foto
+      document.getElementById('input-upload-face').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        statusEl.textContent = 'Menganalisis foto yang diunggah...';
+        try {
+          await ensureFaceModelsLoaded((msg) => { statusEl.textContent = msg; });
+          const img = await window.faceapi.bufferToImage(file);
+          const detection = await extractFaceDescriptorFromElement(img);
+          if (!detection) {
+            showToast('Tidak ditemukan wajah yang jelas pada foto tersebut.', 'error');
+            statusEl.textContent = 'Foto gagal dideteksi. Gunakan foto close-up wajah.';
+            return;
+          }
+          await saveMemberFaceDescriptor(member.id, Array.from(detection.descriptor));
+          showToast(`Wajah ${member.name} berhasil didaftarkan dari foto!`, 'success');
+          closeModal();
+        } catch (err) {
+          showToast('Gagal memproses foto: ' + err.message, 'error');
+        }
+      });
+
+      // Simulasi HANYA saat IS_PREVIEW === true
+      if (IS_PREVIEW) {
+        document.getElementById('btn-preview-sim-enroll')?.addEventListener('click', async () => {
+          const simVec = Array.from({ length: 128 }, (_, i) => Number((Math.cos(i + 2) * 0.14).toFixed(4)));
+          await saveMemberFaceDescriptor(member.id, simVec);
+          showToast(`[Mode Preview] Wajah ${member.name} disimulasikan terdaftar!`, 'success');
+          closeModal();
+        });
+      }
+    }
+
+    // =========================================================================
+    // 11. PANEL ADMIN: REKAP ABSENSI & EKSPOR CSV
+    // =========================================================================
+    let filterAttDate = '';
+    let filterAttStatus = 'Semua';
+    let filterAttSearch = '';
+
+    function renderAdminAttendance(container) {
+      const filtered = state.attendance.filter((a) => {
+        const matchDate = !filterAttDate || a.date === filterAttDate;
+        const matchStatus = filterAttStatus === 'Semua' || a.status === filterAttStatus;
+        const q = filterAttSearch.toLowerCase();
+        const matchSearch = !q || (a.memberName || '').toLowerCase().includes(q) || (a.memberId || '').toLowerCase().includes(q);
+        return matchDate && matchStatus && matchSearch;
+      });
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Rekap Absensi</h1>
+            <p class="page-subtitle">Pantau seluruh riwayat kehadiran member dan ekspor laporan</p>
+          </div>
+          <button class="btn btn-success" id="btn-export-csv">Ekspor CSV</button>
+        </div>
+
+        <div class="card">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:18px;">
+            <input type="date" class="form-control" id="att-filter-date" value="${escapeHtml(filterAttDate)}" />
+            <select class="form-control" id="att-filter-status">
+              <option value="Semua" ${filterAttStatus === 'Semua' ? 'selected' : ''}>Semua Status</option>
+              <option value="Hadir" ${filterAttStatus === 'Hadir' ? 'selected' : ''}>Hadir</option>
+              <option value="Terlambat" ${filterAttStatus === 'Terlambat' ? 'selected' : ''}>Terlambat</option>
+            </select>
+            <input type="text" class="form-control" id="att-filter-search" placeholder="Cari nama atau ID..." value="${escapeHtml(filterAttSearch)}" />
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="empty-state">
+              <p style="font-weight:700; color:var(--text-main);">Tidak ada data absensi ditemukan</p>
+              <p style="font-size:13px; margin-top:4px;">Ubah filter tanggal/status atau tunggu member melakukan absensi.</p>
+            </div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>ID Member</th>
+                    <th>Nama</th>
+                    <th>Divisi</th>
+                    <th>Masuk</th>
+                    <th>Pulang</th>
+                    <th>Status</th>
+                    <th>Skor Jarak</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map((a) => `
+                    <tr>
+                      <td><strong>${escapeHtml(a.date)}</strong></td>
+                      <td>${escapeHtml(a.memberId)}</td>
+                      <td><strong>${escapeHtml(a.memberName)}</strong></td>
+                      <td>${escapeHtml(a.division || '-')}</td>
+                      <td>${escapeHtml(a.checkInTime || '-')}</td>
+                      <td>${escapeHtml(a.checkOutTime || '-')}</td>
+                      <td><span class="badge ${a.status === 'Hadir' ? 'badge-success' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
+                      <td><span class="badge badge-muted">${a.matchDistance !== undefined ? a.matchDistance : '-'}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+
+      document.getElementById('att-filter-date').addEventListener('change', (e) => {
+        filterAttDate = e.target.value;
+        renderAdminAttendance(container);
+      });
+      document.getElementById('att-filter-status').addEventListener('change', (e) => {
+        filterAttStatus = e.target.value;
+        renderAdminAttendance(container);
+      });
+      document.getElementById('att-filter-search').addEventListener('input', (e) => {
+        filterAttSearch = e.target.value;
+        renderAdminAttendance(container);
+        const inp = document.getElementById('att-filter-search');
+        if (inp) { inp.focus(); inp.setSelectionRange(filterAttSearch.length, filterAttSearch.length); }
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        if (filtered.length === 0) {
+          showToast('Tidak ada data untuk diekspor.', 'error');
+          return;
+        }
+        const headers = ['Tanggal', 'ID Member', 'Nama', 'Divisi', 'Jam Masuk', 'Jam Pulang', 'Status', 'Skor Jarak'];
+        const rows = filtered.map((a) => [
+          a.date, a.memberId, `"${(a.memberName || '').replace(/"/g, '""')}"`,
+          `"${(a.division || '-').replace(/"/g, '""')}"`, a.checkInTime || '-', a.checkOutTime || '-', a.status, a.matchDistance ?? '-'
+        ]);
+        const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `rekap-absensi-${getTodayDateStr()}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('File CSV berhasil diunduh.', 'success');
+      });
+    }
+
+    // =========================================================================
+    // 12. PANEL ADMIN: PENGATURAN
+    // =========================================================================
+    function renderAdminSettings(container) {
+      const s = state.settings;
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Pengaturan Sistem</h1>
+            <p class="page-subtitle">Atur identitas instansi, jadwal absensi, dan sensitivitas pencocokan wajah</p>
+          </div>
+        </div>
+
+        <div class="card" style="max-width:640px;">
+          <form id="form-settings">
+            <div class="form-group">
+              <label class="form-label">Nama Instansi / Aplikasi</label>
+              <input type="text" class="form-control" id="set-orgName" value="${escapeHtml(s.orgName)}" required />
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+              <div class="form-group">
+                <label class="form-label">Jam Mulai Masuk</label>
+                <input type="time" class="form-control" id="set-checkInStart" value="${escapeHtml(s.checkInStart)}" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Batas Jam Terlambat</label>
+                <input type="time" class="form-control" id="set-lateLimitTime" value="${escapeHtml(s.lateLimitTime)}" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jam Mulai Pulang</label>
+              <input type="time" class="form-control" id="set-checkOutStart" value="${escapeHtml(s.checkOutStart)}" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Sensitivitas Pencocokan Wajah (Threshold): <strong id="thresh-val">${s.faceThreshold}</strong></label>
+              <input type="range" min="0.35" max="0.65" step="0.01" id="set-threshold" value="${s.faceThreshold}" style="width:100%;" />
+              <small style="color:var(--text-muted); font-size:12px;">Nilai lebih kecil (misal 0.45) lebih ketat; nilai default ideal adalah 0.50.</small>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btn-save-settings">Simpan Pengaturan</button>
+          </form>
+        </div>
+      `;
+
+      const rangeEl = document.getElementById('set-threshold');
+      rangeEl.addEventListener('input', () => {
+        document.getElementById('thresh-val').textContent = rangeEl.value;
+      });
+
+      document.getElementById('form-settings').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-save-settings');
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+        try {
+          await saveSettingsRecord({
+            orgName: document.getElementById('set-orgName').value.trim(),
+            checkInStart: document.getElementById('set-checkInStart').value,
+            lateLimitTime: document.getElementById('set-lateLimitTime').value,
+            checkOutStart: document.getElementById('set-checkOutStart').value,
+            faceThreshold: parseFloat(rangeEl.value)
+          });
+          showToast('Pengaturan berhasil disimpan.', 'success');
+        } catch (err) {
+          showToast('Gagal menyimpan pengaturan: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Simpan Pengaturan';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 13. PANEL MEMBER: SCAN ABSENSI WAJAH
+    // =========================================================================
+    function renderMemberScan(container) {
+      stopAllCameraAndTimers();
+      const today = getTodayDateStr();
+      const todayLog = state.attendance.find((a) => a.memberDocId === state.user.id && a.date === today);
+      const hasFace = Boolean(state.user.hasFaceRegistered && Array.isArray(state.user.faceDescriptor));
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Scan Absensi Wajah</h1>
+            <p class="page-subtitle">Verifikasi wajah Anda untuk mencatat kehadiran hari ini</p>
+          </div>
+          <div class="badge badge-primary" style="font-size:14px; padding:8px 14px;" id="live-clock">${getCurrentTimeStr()}</div>
+        </div>
+
+        <div class="stats-grid" style="margin-bottom:20px;">
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#eff6ff; color:#2563eb;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div>
+              <div class="stat-value" style="font-size:20px;">${todayLog?.checkInTime || '--:--:--'}</div>
+              <div class="stat-label">Absen Masuk (${todayLog ? todayLog.status : 'Belum Absen'})</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#ecfdf5; color:#10b981;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </div>
+            <div>
+              <div class="stat-value" style="font-size:20px;">${todayLog?.checkOutTime || '--:--:--'}</div>
+              <div class="stat-label">Absen Pulang</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="text-align:center;">
+          ${!hasFace ? `
+            <div class="empty-state">
+              <div class="badge badge-danger" style="margin-bottom:12px;">Wajah Belum Terdaftar</div>
+              <h3 style="font-size:17px; color:var(--text-main); margin-bottom:6px;">Data Biometrik Wajah Belum Tersedia</h3>
+              <p style="font-size:13.5px; max-width:420px; margin:0 auto;">
+                Silakan hubungi Admin untuk mendaftarkan wajah Anda terlebih dahulu melalui menu <strong>Member &amp; Wajah</strong>.
+              </p>
+            </div>
+          ` : todayLog?.checkOutTime ? `
+            <div class="empty-state">
+              <div class="badge badge-success" style="margin-bottom:12px;">Absensi Hari Ini Selesai</div>
+              <h3 style="font-size:18px; color:var(--text-main); margin-bottom:6px;">Terima Kasih, ${escapeHtml(state.user.name)}!</h3>
+              <p style="font-size:13.5px;">Anda telah menyelesaikan Absen Masuk (${escapeHtml(todayLog.checkInTime)}) dan Absen Pulang (${escapeHtml(todayLog.checkOutTime)}).</p>
+            </div>
+          ` : `
+            <div class="camera-stage" style="margin-bottom:18px;">
+              <video id="scan-video" autoplay muted playsinline></video>
+              <canvas id="scan-canvas"></canvas>
+              <div class="camera-overlay-status">
+                <span id="scan-status-text">Menyiapkan kamera &amp; model AI...</span>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+              <button class="btn btn-primary" id="btn-verify-face" disabled style="padding:13px 26px;">
+                ${!todayLog ? 'Verifikasi Wajah &amp; Absen Masuk' : 'Verifikasi Wajah &amp; Absen Pulang'}
+              </button>
+              ${IS_PREVIEW ? `<button class="btn btn-success btn-sm" id="btn-preview-sim-scan">Simulasi Scan Cocok (Preview)</button>` : ''}
+            </div>
+          `}
+        </div>
+      `;
+
+      state.clockInterval = setInterval(() => {
+        const el = document.getElementById('live-clock');
+        if (el) el.textContent = getCurrentTimeStr();
+      }, 1000);
+
+      if (!hasFace || todayLog?.checkOutTime) return;
+
+      const videoEl = document.getElementById('scan-video');
+      const canvasEl = document.getElementById('scan-canvas');
+      const statusEl = document.getElementById('scan-status-text');
+      const verifyBtn = document.getElementById('btn-verify-face');
+
+      (async () => {
+        try {
+          await ensureFaceModelsLoaded((msg) => { statusEl.textContent = msg; });
+          statusEl.textContent = 'Mengaktifkan kamera...';
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+          state.activeStream = stream;
+          videoEl.srcObject = stream;
+          await videoEl.play();
+          statusEl.textContent = 'Kamera aktif. Hadapkan wajah lalu tekan tombol Verifikasi.';
+          verifyBtn.disabled = false;
+
+          state.scanInterval = setInterval(async () => {
+            if (!videoEl.videoWidth) return;
+            canvasEl.width = videoEl.videoWidth;
+            canvasEl.height = videoEl.videoHeight;
+            const ctx = canvasEl.getContext('2d');
+            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+            try {
+              const det = await window.faceapi.detectSingleFace(
+                videoEl,
+                new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })
+              );
+              if (det) {
+                const { x, y, width, height } = det.box;
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x, y, width, height);
+              }
+            } catch (_) {}
+          }, 450);
+        } catch (err) {
+          statusEl.textContent = 'Gagal mengakses kamera. Pastikan izin kamera diaktifkan di browser.';
+        }
+      })();
+
+      verifyBtn.addEventListener('click', async () => {
+        verifyBtn.disabled = true;
+        verifyBtn.innerHTML = '<span class="spinner"></span> Memverifikasi wajah...';
+        try {
+          const detection = await extractFaceDescriptorFromElement(videoEl);
+          if (!detection) {
+            showToast('Wajah tidak terdeteksi. Pastikan pencahayaan cukup.', 'error');
+            verifyBtn.disabled = false;
+            verifyBtn.textContent = !todayLog ? 'Verifikasi Wajah & Absen Masuk' : 'Verifikasi Wajah & Absen Pulang';
+            return;
+          }
+          const savedDescriptor = new Float32Array(state.user.faceDescriptor);
+          const distance = window.faceapi.euclideanDistance(detection.descriptor, savedDescriptor);
+          const threshold = Number(state.settings.faceThreshold) || 0.5;
+
+          if (distance <= threshold) {
+            const res = await recordAttendanceAction(state.user, distance);
+            stopAllCameraAndTimers();
+            showToast(
+              res.type === 'in'
+                ? `Absen Masuk berhasil (${res.time}) — Status: ${res.status}`
+                : `Absen Pulang berhasil (${res.time})`,
+              'success'
+            );
+            renderMemberScan(container);
+          } else {
+            showToast(`Wajah tidak cocok (jarak: ${distance.toFixed(2)} > batas ${threshold}). Coba lagi.`, 'error');
+            verifyBtn.disabled = false;
+            verifyBtn.textContent = !todayLog ? 'Verifikasi Wajah & Absen Masuk' : 'Verifikasi Wajah & Absen Pulang';
+          }
+        } catch (err) {
+          showToast('Terjadi kesalahan verifikasi: ' + err.message, 'error');
+          verifyBtn.disabled = false;
+          verifyBtn.textContent = !todayLog ? 'Verifikasi Wajah & Absen Masuk' : 'Verifikasi Wajah & Absen Pulang';
+        }
+      });
+
+      // Simulasi HANYA saat IS_PREVIEW === true
+      if (IS_PREVIEW) {
+        document.getElementById('btn-preview-sim-scan')?.addEventListener('click', async () => {
+          const res = await recordAttendanceAction(state.user, 0.31);
+          stopAllCameraAndTimers();
+          showToast(
+            res.type === 'in'
+              ? `[Mode Preview] Absen Masuk berhasil (${res.time}) — ${res.status}`
+              : `[Mode Preview] Absen Pulang berhasil (${res.time})`,
+            'success'
+          );
+          renderMemberScan(container);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 14. PANEL MEMBER: RIWAYAT ABSENSI & PROFIL SAYA
+    // =========================================================================
+    function renderMemberHistory(container) {
+      const myLogs = state.attendance.filter((a) => a.memberDocId === state.user.id);
+      const totalHadir = myLogs.filter((a) => a.status === 'Hadir').length;
+      const totalLate = myLogs.filter((a) => a.status === 'Terlambat').length;
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Riwayat Absensi Saya</h1>
+            <p class="page-subtitle">Catatan kehadiran pribadi Anda</p>
+          </div>
+        </div>
+
+        <div class="stats-grid" style="margin-bottom:20px;">
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#ecfdf5; color:#10b981;">✓</div>
+            <div><div class="stat-value">${totalHadir}</div><div class="stat-label">Hadir Tepat Waktu</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:#fffbeb; color:#f59e0b;">!</div>
+            <div><div class="stat-value">${totalLate}</div><div class="stat-label">Terlambat</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          ${myLogs.length === 0 ? `
+            <div class="empty-state">
+              <p style="font-weight:700; color:var(--text-main);">Belum ada riwayat absensi</p>
+              <p style="font-size:13px; margin-top:4px;">Lakukan scan wajah pertama Anda pada menu Scan Wajah.</p>
+            </div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Jam Masuk</th>
+                    <th>Jam Pulang</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${myLogs.map((a) => `
+                    <tr>
+                      <td><strong>${escapeHtml(a.date)}</strong></td>
+                      <td>${escapeHtml(a.checkInTime || '-')}</td>
+                      <td>${escapeHtml(a.checkOutTime || '-')}</td>
+                      <td><span class="badge ${a.status === 'Hadir' ? 'badge-success' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderMemberProfile(container) {
+      const u = state.user;
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Profil Saya</h1>
+            <p class="page-subtitle">Informasi identitas dan status biometrik wajah</p>
+          </div>
+        </div>
+
+        <div class="card" style="max-width:540px;">
+          <div style="display:flex; align-items:center; gap:16px; margin-bottom:22px; padding-bottom:18px; border-bottom:1px solid var(--border-color);">
+            <div class="user-avatar" style="width:60px; height:60px; font-size:24px; border-radius:16px;">${escapeHtml((u.name || 'M').charAt(0).toUpperCase())}</div>
+            <div>
+              <h2 style="font-size:19px; font-weight:800;">${escapeHtml(u.name)}</h2>
+              <p style="font-size:13px; color:var(--text-muted);">${escapeHtml(u.division || '-')} • ID: ${escapeHtml(u.memberId)}</p>
+            </div>
+          </div>
+
+          <div style="display:grid; gap:14px;">
+            <div style="display:flex; justify-content:space-between; font-size:14px;">
+              <span style="color:var(--text-muted);">Status Akun</span>
+              <span class="badge badge-primary">Aktif</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:14px;">
+              <span style="color:var(--text-muted);">Status Biometrik Wajah</span>
+              ${u.hasFaceRegistered
+                ? '<span class="badge badge-success">✓ Terdaftar &amp; Siap Scan</span>'
+                : '<span class="badge badge-danger">Belum Didaftarkan Admin</span>'}
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:14px;">
+              <span style="color:var(--text-muted);">Jam Batas Terlambat</span>
+              <strong>${escapeHtml(state.settings.lateLimitTime)}</strong>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 15. INTERAKSI MODAL LOGIN & PRE-LOGIN HERO (3D TILT, PARALLAX, SPOTLIGHT)
+    // =========================================================================
+    const loginModal = document.getElementById('modal-login');
+    const formMember = document.getElementById('form-login-member');
+    const formAdmin = document.getElementById('form-login-admin');
+    const tabMember = document.getElementById('tab-login-member');
+    const tabAdmin = document.getElementById('tab-login-admin');
+
+    function openLoginModal(role = 'member') {
+      loginModal.classList.remove('hidden');
+      switchLoginTab(role);
+    }
+
+    function closeLoginModal() {
+      loginModal.classList.add('hidden');
+    }
+
+    function switchLoginTab(role) {
+      if (role === 'admin') {
+        tabAdmin.classList.add('active');
+        tabMember.classList.remove('active');
+        formAdmin.classList.remove('hidden');
+        formMember.classList.add('hidden');
+      } else {
+        tabMember.classList.add('active');
+        tabAdmin.classList.remove('active');
+        formMember.classList.remove('hidden');
+        formAdmin.classList.add('hidden');
+      }
+      renderPreviewLoginHint(role);
+    }
+
+    function renderPreviewLoginHint(role) {
+      const slot = document.getElementById('preview-login-hint-slot');
+      if (!IS_PREVIEW) {
+        slot.innerHTML = '';
+        return;
+      }
+      slot.innerHTML = role === 'admin'
+        ? `<div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:10px 12px; border-radius:11px; font-size:12.5px; margin-bottom:16px;">
+             <strong>Akun Demo Admin:</strong><br/>Email: <code>admin@demo.com</code> | Pass: <code>admin123</code>
+           </div>`
+        : `<div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:10px 12px; border-radius:11px; font-size:12.5px; margin-bottom:16px;">
+             <strong>Akun Demo Member:</strong><br/>ID: <code>MBR001</code> (Wajah Siap) atau <code>MBR002</code> | Pass: <code>123</code>
+           </div>`;
+    }
+
+    document.getElementById('nav-btn-member').addEventListener('click', () => openLoginModal('member'));
+    document.getElementById('nav-btn-admin').addEventListener('click', () => openLoginModal('admin'));
+    document.getElementById('hero-cta-member').addEventListener('click', () => openLoginModal('member'));
+    document.getElementById('hero-cta-admin').addEventListener('click', () => openLoginModal('admin'));
+    document.getElementById('close-login-modal').addEventListener('click', closeLoginModal);
+    tabMember.addEventListener('click', () => switchLoginTab('member'));
+    tabAdmin.addEventListener('click', () => switchLoginTab('admin'));
+
+    document.getElementById('btn-logout-desktop').addEventListener('click', logoutUser);
+    document.getElementById('btn-logout-mobile').addEventListener('click', logoutUser);
+
+    formMember.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit-member');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Memverifikasi...';
+      try {
+        await loginAsMember(
+          document.getElementById('login-member-id').value,
+          document.getElementById('login-member-pass').value
+        );
+        showToast('Selamat datang! Silakan lakukan scan wajah.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Gagal login member.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk sebagai Member';
+      }
+    });
+
+    formAdmin.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit-admin');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Memverifikasi...';
+      try {
+        await loginAsAdmin(
+          document.getElementById('login-admin-email').value,
+          document.getElementById('login-admin-pass').value
+        );
+        showToast('Berhasil masuk ke Panel Admin.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Email atau password Admin salah.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk Panel Admin';
+      }
+    });
+
+    // Interaksi Hero (3D Mouse Tilt + Parallax + Cursor Spotlight) - Nonaktif pada layar sentuh & reduced-motion
+    function initHeroInteractions() {
+      const isTouch = window.matchMedia('(pointer: coarse)').matches;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (isTouch || reducedMotion) return;
+
+      const prelogin = document.getElementById('view-prelogin');
+      const spotlight = document.getElementById('hero-spotlight');
+      const tiltCard = document.getElementById('hero-tilt-card');
+      const parallaxEls = document.querySelectorAll('[data-parallax]');
+
+      prelogin.addEventListener('mousemove', (e) => {
+        // Cursor Spotlight
+        spotlight.style.setProperty('--spot-x', `${e.clientX}px`);
+        spotlight.style.setProperty('--spot-y', `${e.clientY}px`);
+
+        // 3D Mouse Tilt & Parallax
+        const rect = prelogin.getBoundingClientRect();
+        const nx = (e.clientX / rect.width - 0.5) * 2; // -1 to 1
+        const ny = (e.clientY / rect.height - 0.5) * 2;
+
+        const rotY = -6 + nx * 10;
+        const rotX = 4 - ny * 8;
+        tiltCard.style.transform = `rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+
+        parallaxEls.forEach((el) => {
+          const depth = Number(el.dataset.parallax) || 15;
+          const tx = nx * depth;
+          const ty = ny * depth;
+          el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 45px)`;
+        });
+      });
+
+      prelogin.addEventListener('mouseleave', () => {
+        tiltCard.style.transform = 'rotateY(-8deg) rotateX(4deg)';
+        parallaxEls.forEach((el) => {
+          el.style.transform = 'translate3d(0px, 0px, 45px)';
+        });
+      });
+    }
+
+    // =========================================================================
+    // 16. BOOTSTRAP APLIKASI
+    // =========================================================================
+    async function bootstrap() {
+      // Tampilkan Banner Mode Preview HANYA saat IS_PREVIEW === true
+      if (IS_PREVIEW) {
+        document.getElementById('app-root').classList.add('has-preview-banner');
+        document.getElementById('preview-banner-slot').innerHTML = `
+          <div class="preview-banner">
+            <span class="preview-pill">Mode Preview</span>
+            <span>Data berjalan sementara di memori. Ubah <code>IS_PREVIEW = false</code> untuk koneksi Firebase Produksi.</span>
+          </div>
+        `;
+      }
+
+      initHeroInteractions();
+
+      if (!IS_PREVIEW) {
+        try {
+          await initFirebaseIfProduction();
+          await loadSettings();
+          // Cek sesi Admin Firebase Auth yang masih aktif
+          fbModules.onAuthStateChanged(fbAuth, (fbUser) => {
+            if (fbUser && !state.user) {
+              state.user = {
+                role: 'admin',
+                uid: fbUser.uid,
+                name: fbUser.displayName || 'Administrator',
+                email: fbUser.email
+              };
+              enterDashboard('admin-dashboard');
+              subscribeAdminData();
+            }
+          });
+        } catch (err) {
+          showToast('Konfigurasi Firebase belum valid. Periksa firebaseConfig Anda.', 'error');
+        }
+      } else {
+        applyOrgNameToUI();
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
